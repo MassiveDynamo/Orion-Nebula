@@ -56,6 +56,7 @@ namespace Data.Tests.Fixtures
         {
             DbContext.FSDJump.RemoveRange(DbContext.FSDJump);
             DbContext.FSSAllBodiesFound.RemoveRange(DbContext.FSSAllBodiesFound);
+            DbContext.FSSSignalDiscovered.RemoveRange(DbContext.FSSSignalDiscovered);
             DbContext.SupercruiseExit.RemoveRange(DbContext.SupercruiseExit);
             DbContext.ProspectedAsteroid.RemoveRange(DbContext.ProspectedAsteroid);
             DbContext.MiningRefined.RemoveRange(DbContext.MiningRefined);
@@ -70,6 +71,7 @@ namespace Data.Tests.Fixtures
             var count = 0;
             count += DbContext.FSDJump.Count();
             count += DbContext.FSSAllBodiesFound.Count();
+            count += DbContext.FSSSignalDiscovered.Count();
             count += DbContext.SupercruiseExit.Count();
             count += DbContext.ProspectedAsteroid.Count();
             count += DbContext.MiningRefined.Count();

@@ -1,9 +1,11 @@
 <!--
   Orion Report Template
   Placeholders the generator replaces:
-    {{TOTAL_SYSTEMS}}      - total Orion Nebula systems
-    {{TOTAL_BELT_CLUSTERS}}- total belt clusters in the nebula
-    {{VISITED_SYSTEMS}}    - systems with FSD jumps
+    {{TOTAL_SYSTEMS}}                 - total Orion Nebula systems
+    {{TOTAL_BELT_CLUSTERS}}              - total belt clusters in the nebula
+    {{TOTAL_ASTEROID_CLUSTER_EXITS}}     - asteroid cluster visits in the nebula
+    {{TOTAL_NOTABLE_STELLAR_PHENOMENA}}  - notable stellar phenomena visits in the nebula
+    {{VISITED_SYSTEMS}}                  - systems with FSD jumps
     {{TOTAL_JUMPS}}        - total FSD jump count
     {{EARLIEST_JUMP}}      - earliest jump datetime
     {{LATEST_JUMP}}        - latest jump datetime
@@ -182,6 +184,14 @@
                     <div class="value">{{TOTAL_BELT_CLUSTERS}}</div>
                     <div class="label">Belt clusters visited in the Orion Nebula</div>
                 </-->
+                <div class="item">
+                    <div class="value">{{TOTAL_ASTEROID_CLUSTER_EXITS}}</div>
+                    <div class="label">Asteroid Cluster visits in the Orion Nebula</div>
+                </div>
+                <div class="item">
+                    <div class="value">{{TOTAL_NOTABLE_STELLAR_PHENOMENA}}</div>
+                    <div class="label"><a href="nsp.html">Systems with notable stellar phenomena</a></div>
+                </div>
                 <div class="item">
                     <div class="value">{{VISITED_SYSTEMS}}</div>
                     <div class="label">FSD jumps in the Orion Nebula</div>

@@ -195,6 +195,16 @@ namespace Data.Journal
                         return null;
                     }
 
+                case "FSSSignalDiscovered":
+                    try
+                    {
+                        return JsonSerializer.Deserialize<FSSSignalDiscovered>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    }
+                    catch
+                    {
+                        return null;
+                    }
+
                 case "SupercruiseExit":
                     try
                     {

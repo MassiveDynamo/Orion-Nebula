@@ -43,6 +43,32 @@ namespace Data.Tests
         }
 
         [Fact]
+        public async Task BulkImport_ReimportingSameBatch_DoesNotCreateDuplicates()
+        {
+            var timestamp = DateTime.UtcNow;
+            var batch = new List<object>
+            {
+                new SupercruiseExit
+                {
+                    Timestamp = timestamp,
+                    Event = "SupercruiseExit",
+                    StarSystem = "Reimport Test System",
+                    SystemAddress = 987654321,
+                    Body = "Asteroid Cluster 1",
+                    BodyID = 1,
+                    BodyType = "AsteroidCluster"
+                }
+            };
+
+            await _bulkStore.StoreBatchAsync(batch);
+            await _bulkStore.StoreBatchAsync(batch);
+
+            var storedEvents = _dbFixture.DbContext.SupercruiseExit.ToList();
+            Assert.Single(storedEvents);
+            Assert.Equal("AsteroidCluster", storedEvents[0].BodyType);
+        }
+
+        [Fact]
         public async Task BulkImport_FSDJump_100Events_Success()
         {
             // Arrange

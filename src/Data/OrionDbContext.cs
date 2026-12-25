@@ -23,6 +23,9 @@ namespace Data
         // FSS All Bodies Found event entries
         public DbSet<Data.Models.FSSAllBodiesFound> FSSAllBodiesFound { get; set; }
 
+        // FSS signal discovery event entries
+        public DbSet<Data.Models.FSSSignalDiscovered> FSSSignalDiscovered { get; set; }
+
         // Supercruise Exit event entries
         public DbSet<Data.Models.SupercruiseExit> SupercruiseExit { get; set; }
 
@@ -192,6 +195,18 @@ namespace Data
 
                 entity.HasIndex(e => e.SystemName).HasDatabaseName("IX_FSSAllBodiesFound_SystemName");
                 entity.HasIndex(e => e.SystemAddress).HasDatabaseName("IX_FSSAllBodiesFound_SystemAddress");
+            });
+
+            modelBuilder.Entity<FSSSignalDiscovered>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Timestamp).HasColumnType("datetime2");
+                entity.Property(e => e.Event).IsRequired().HasMaxLength(200).HasColumnType("nvarchar(200)");
+                entity.Property(e => e.SystemAddress).HasColumnType("bigint");
+                entity.Property(e => e.SignalName).HasMaxLength(200).HasColumnType("nvarchar(200)");
+                entity.Property(e => e.SignalName_Localised).HasMaxLength(200).HasColumnType("nvarchar(200)");
+                entity.Property(e => e.SignalType).HasMaxLength(100).HasColumnType("nvarchar(100)");
+                entity.HasIndex(e => e.SystemAddress).HasDatabaseName("IX_FSSSignalDiscovered_SystemAddress");
             });
 
             // Fluent API configuration for SupercruiseExit

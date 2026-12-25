@@ -102,6 +102,28 @@ namespace Data.Tests
         }
 
         [Fact]
+        public async Task JournalProcessor_ImportsKKOrionisNotablePhenomenaSignal()
+        {
+            const long kkOrionisSystemAddress = 110630168830961;
+            var jsonLine = """{ "timestamp":"2026-12-24T16:20:45Z", "event":"FSSSignalDiscovered", "SystemAddress":110630168830961, "SignalName":"$Fixed_Event_Life_Cloud;", "SignalName_Localised":"Notable stellar phenomena", "SignalType":"Codex" }""";
+            var logFilePath = TestDataGenerator.CreateTemporaryLogFile(new List<string> { jsonLine });
+
+            try
+            {
+                Func<List<object>, Task> storeBatchAsync = batch => _bulkStore.StoreBatchAsync(batch);
+                await JournalProcessor.ProcessFileAsync(logFilePath, storeBatchAsync, workerCount: 1, batchSize: 1);
+
+                var importedEvent = Assert.Single(_dbFixture.DbContext.FSSSignalDiscovered
+                    .Where(signal => signal.SystemAddress == kkOrionisSystemAddress));
+                Assert.Equal("Notable stellar phenomena", importedEvent.SignalName_Localised);
+            }
+            finally
+            {
+                TestDataGenerator.DeleteTemporaryLogFile(logFilePath);
+            }
+        }
+
+        [Fact]
         public async Task JournalProcessor_ImportSupercruiseExit_100Events_FromLogFile()
         {
             // Arrange

@@ -6,6 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Serilog;
 
+/// <summary>
+/// Reads the ED logs from the Orion Nebula and imports them into a SQL Server database, then generates a report of visited systems vs total systems.
+/// </summary>
 namespace Voyager
 {
     public class Program
@@ -70,6 +73,7 @@ namespace Voyager
 
                 var bulkStore = serviceProvider.GetRequiredService<Data.Journal.JournalBulkStore>();
                 var importer = new EDLogs.Importer(logger, appSettings, dbContext, bulkStore);
+                
                 // importer.ImportOrionNebulaSystems();
                 importer.ImportSystems("D:\\data\\spansh\\nebula_star_systems_by_id.csv");
                 importer.ImportLogsAsync().GetAwaiter().GetResult();

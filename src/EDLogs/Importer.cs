@@ -9,9 +9,9 @@ namespace EDLogs
 {
     public class Importer
     {
-        private string _logPath;
+        private readonly string _logPath;
         private AppSettings.Settings _appSettings;
-        private ILogger _logger;
+        private readonly ILogger _logger;
         private readonly OrionDbContext _dbContext;
         private readonly JournalBulkStore _bulkStore;
 
@@ -179,39 +179,17 @@ namespace EDLogs
                 return;
             }
 
-            // Get the latest FSDJump event timestamp from the database to avoid re-importing old logs
-            var latestFSDJumpTimestamp = await _dbContext.FSDJump
-                .AsNoTracking()
-                .OrderByDescending(f => f.Timestamp)
-                .Select(f => (DateTime?)f.Timestamp)
-                .FirstOrDefaultAsync() ?? DateTime.MinValue;
-
-            var logFiles = 
-                Directory.GetFiles(_logPath, "*.log", SearchOption.AllDirectories)
-                .Where( f => File.GetLastWriteTimeUtc(f) > latestFSDJumpTimestamp)
-                .Skip(1)
+            var logFiles = Directory.GetFiles(_logPath, "*.log", SearchOption.AllDirectories)
+                .OrderBy(path => path, StringComparer.Ordinal)
                 .ToArray();
-            _logger.Information("Filtered to {LogCount} log files after {LatestFSDJumpTimestamp}.", logFiles.Length, latestFSDJumpTimestamp);
+            _logger.Information("Attempting to import {LogCount} journal log files.", logFiles.Length);
+
             foreach (var logFile in logFiles)
             {
                 try
                 {
-                    // Skip files that were last modified at or before the latest FSDJump we already have
-                    try
-                    {
-                        var lastWriteUtc = File.GetLastWriteTimeUtc(logFile);
-                        if (latestFSDJumpTimestamp != DateTime.MinValue && lastWriteUtc <= latestFSDJumpTimestamp)
-                        {
-                            _logger.Information("Skipping log file (not modified since last FSDJump): {LogFile}", logFile);
-                            continue; // skip to next file
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.Warning(ex, "Failed to determine last write time for {LogFile}; processing anyway", logFile);
-                    }
-
-                    // Process using the high-throughput processor
+                    // Reprocess every file so events missed by earlier imports can be recovered.
+                    // JournalBulkStore filters records that have already been persisted.
                     var cts = new CancellationTokenSource();
                     Func<List<object>, Task> storeBatchAsync = batch => _bulkStore.StoreBatchAsync(batch, cts.Token);
 

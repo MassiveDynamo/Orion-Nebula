@@ -178,6 +178,45 @@ namespace Data.Migrations
                     b.ToTable("FSSAllBodiesFound");
                 });
 
+            modelBuilder.Entity("Data.Models.FSSSignalDiscovered", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Event")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("SignalName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("SignalName_Localised")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("SignalType")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long?>("SystemAddress")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SystemAddress")
+                        .HasDatabaseName("IX_FSSSignalDiscovered_SystemAddress");
+
+                    b.ToTable("FSSSignalDiscovered");
+                });
+
             modelBuilder.Entity("Data.Models.MiningRefined", b =>
                 {
                     b.Property<long>("Id")

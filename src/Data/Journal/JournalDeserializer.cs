@@ -16,6 +16,7 @@ namespace Data.Journal
         {
             ["FSDJump"] = typeof(FSDJump),
             ["FSSAllBodiesFound"] = typeof(FSSAllBodiesFound),
+            ["FSSSignalDiscovered"] = typeof(FSSSignalDiscovered),
             ["SupercruiseExit"] = typeof(SupercruiseExit),
             ["ProspectedAsteroid"] = typeof(ProspectedAsteroid),
             ["MiningRefined"] = typeof(MiningRefined),

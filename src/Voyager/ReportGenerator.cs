@@ -1,6 +1,8 @@
 ﻿using Data;
+using Data.Models;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 
@@ -79,6 +81,54 @@ namespace Voyager
             return false;
         }
 
+        public static int CountAsteroidClusterExits(IQueryable<SupercruiseExit> exits)
+        {
+            return exits.Count(exit => exit.BodyType == "AsteroidCluster");
+        }
+
+        public static int CountNotableStellarPhenomenaSystems(IQueryable<FSSSignalDiscovered> signals)
+        {
+            return signals
+                .Where(signal => signal.SignalName == "$Fixed_Event_Life_Cloud;"
+                    || signal.SignalName_Localised != null
+                        && signal.SignalName_Localised.ToLower() == "notable stellar phenomena")
+                .Where(signal => signal.SystemAddress.HasValue)
+                .Select(signal => signal.SystemAddress)
+                .Distinct()
+                .Count();
+        }
+
+        public static string BuildNotableStellarPhenomenaRows(
+            IQueryable<FSSSignalDiscovered> signals,
+            IQueryable<FSDJump> jumps,
+            IQueryable<EDSystemName> orionSystems)
+        {
+            var signalAddresses = signals
+                .Where(signal => signal.SignalName == "$Fixed_Event_Life_Cloud;"
+                    || signal.SignalName_Localised != null
+                        && signal.SignalName_Localised.ToLower() == "notable stellar phenomena")
+                .Where(signal => signal.SystemAddress.HasValue)
+                .Select(signal => signal.SystemAddress!.Value)
+                .Distinct();
+
+            var systems = jumps
+                .Where(jump => jump.SystemAddress.HasValue
+                    && signalAddresses.Contains(jump.SystemAddress.Value)
+                    && orionSystems.Any(system => system.Name == jump.StarSystem))
+                .Select(jump => new { jump.StarSystem, jump.SystemAddress })
+                .ToList()
+                .GroupBy(jump => jump.SystemAddress)
+                .Select(group => group.First())
+                .OrderBy(system => system.StarSystem, StringComparer.OrdinalIgnoreCase);
+
+            return string.Join("", systems.Select(system =>
+            {
+                var name = WebUtility.HtmlEncode(system.StarSystem);
+                var systemId = system.SystemAddress!.Value;
+                return $"<tr><td><a href=\"https://www.spansh.co.uk/system/{systemId}\">{name}</a></td></tr>";
+            }));
+        }
+
         /// <summary>
         /// Creates a report based on the EDSystemName (Orion Nebula systems) and the FSDJump data in the OrionDbContext. The report is saved to the specified data folder.
         /// </summary>
@@ -111,6 +161,18 @@ namespace Voyager
                 .Select(group => group.OrderByDescending(scan => scan.Timestamp).First())
                 .ToList();
 
+            var asteroidClusterExits = dbContext.SupercruiseExit.Where(exit =>
+                dbContext.EDSystemName.Any(system => system.Name == exit.StarSystem));
+            var totalAsteroidClusterExits = CountAsteroidClusterExits(asteroidClusterExits);
+            var notablePhenomenaSignals = dbContext.FSSSignalDiscovered.Where(signal =>
+                dbContext.FSDJump.Any(jump => jump.SystemAddress == signal.SystemAddress
+                    && dbContext.EDSystemName.Any(system => system.Name == jump.StarSystem)));
+            var totalNotableStellarPhenomena = CountNotableStellarPhenomenaSystems(notablePhenomenaSignals);
+            var notableStellarPhenomenaRows = BuildNotableStellarPhenomenaRows(
+                dbContext.FSSSignalDiscovered,
+                dbContext.FSDJump,
+                dbContext.EDSystemName);
+
             // compute overall stats
             var totalSystems = orionSystemCount;
             var totalBeltClusters = latestFssScans.Sum(scan => CountBeltClusters(scan.Bodies));
@@ -126,6 +188,8 @@ namespace Voyager
             sb.Append(File.ReadAllText("Template.html"));
             sb.Replace("{{TOTAL_SYSTEMS}}", totalSystems.ToString());
             sb.Replace("{{TOTAL_BELT_CLUSTERS}}", totalBeltClusters.ToString());
+            sb.Replace("{{TOTAL_ASTEROID_CLUSTER_EXITS}}", totalAsteroidClusterExits.ToString());
+            sb.Replace("{{TOTAL_NOTABLE_STELLAR_PHENOMENA}}", totalNotableStellarPhenomena.ToString());
             sb.Replace("{{VISITED_SYSTEMS}}", visitedSystems.ToString());
             sb.Replace("{{TOTAL_JUMPS}}", totalJumps.ToString());
             sb.Replace("{{EARLIEST_JUMP}}", earliestJump?.ToString("yyyy-MM-dd HH:mm:ss") ?? "");
@@ -139,6 +203,13 @@ namespace Voyager
             var outPath = Path.Combine(dataFolder, "index.html");
             File.WriteAllText(outPath, sb.ToString(), Encoding.UTF8);
             logger.Information("Wrote report to {ReportPath}", outPath);
+
+            var nspReport = new StringBuilder(File.ReadAllText("NspTemplate.html"));
+            nspReport.Replace("{{NSP_SYSTEM_ROWS}}", notableStellarPhenomenaRows);
+            nspReport.Replace("{{GENERATED_AT}}", DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss"));
+            var nspOutPath = Path.Combine(dataFolder, "nsp.html");
+            File.WriteAllText(nspOutPath, nspReport.ToString(), Encoding.UTF8);
+            logger.Information("Wrote NSP report to {ReportPath}", nspOutPath);
         }
     }
 }
