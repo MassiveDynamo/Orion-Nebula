@@ -205,6 +205,71 @@ namespace Data.Tests
         }
 
         [Fact]
+        public async Task Importer_SkipsUnchangedLogsAndReimportsModifiedLogs()
+        {
+            var logDirectory = Path.Combine(Path.GetTempPath(), $"orion_journal_import_{Guid.NewGuid():N}");
+            Directory.CreateDirectory(logDirectory);
+            var logPath = Path.Combine(logDirectory, "Journal.test.log");
+            await File.WriteAllTextAsync(logPath, """{ "timestamp":"2026-12-24T16:20:45Z", "event":"Music", "MusicTrack":"Exploration" }""");
+
+            try
+            {
+                var importer = new EDLogs.Importer(
+                    _logger,
+                    new AppSettings.Settings(),
+                    _dbFixture.DbContext,
+                    _bulkStore,
+                    logDirectory);
+
+                await importer.ImportLogsAsync();
+                var initialImport = Assert.Single(_dbFixture.DbContext.ImportedJournalFiles);
+                var initialImportedAt = initialImport.ImportedAtUtc;
+                Assert.Single(_dbFixture.DbContext.JournalEvents);
+
+                await importer.ImportLogsAsync();
+                Assert.Equal(initialImportedAt, initialImport.ImportedAtUtc);
+                Assert.Single(_dbFixture.DbContext.JournalEvents);
+
+                await File.WriteAllTextAsync(logPath, """{ "timestamp":"2026-12-24T16:20:46Z", "event":"Shutdown" }""");
+                File.SetLastWriteTimeUtc(logPath, initialImport.LastWriteTimeUtc.AddMinutes(1));
+                await importer.ImportLogsAsync();
+
+                Assert.Equal(2, _dbFixture.DbContext.JournalEvents.Count());
+                Assert.NotEqual(initialImportedAt, initialImport.ImportedAtUtc);
+            }
+            finally
+            {
+                Directory.Delete(logDirectory, recursive: true);
+            }
+        }
+
+        [Fact]
+        public async Task JournalProcessor_PersistsAndDeduplicatesUnmappedEventTypes()
+        {
+            const string jsonLine = """{ "timestamp":"2026-12-24T16:20:45Z", "event":"Music", "MusicTrack":"Exploration" }""";
+            var replayEvent = Assert.IsType<Data.Models.JournalEvent>(JournalDeserializer.DeserializeEvent(jsonLine));
+            Assert.Equal(jsonLine, replayEvent.Payload);
+
+            var logFilePath = TestDataGenerator.CreateTemporaryLogFile(new List<string> { jsonLine, jsonLine });
+
+            try
+            {
+                Func<List<object>, Task> storeBatchAsync = batch => _bulkStore.StoreBatchAsync(batch);
+                await JournalProcessor.ProcessFileAsync(logFilePath, storeBatchAsync, workerCount: 1, batchSize: 1);
+
+                var storedEvent = Assert.Single(_dbFixture.DbContext.JournalEvents);
+                Assert.Equal("Music", storedEvent.Event);
+                Assert.Equal(jsonLine, storedEvent.Payload);
+                Assert.Equal(64, storedEvent.PayloadHash.Length);
+                Assert.Equal(DateTime.Parse("2026-12-24T16:20:45Z").ToUniversalTime(), storedEvent.Timestamp);
+            }
+            finally
+            {
+                TestDataGenerator.DeleteTemporaryLogFile(logFilePath);
+            }
+        }
+
+        [Fact]
         public async Task JournalProcessor_ImportMixedEvents_500Total_FromLogFile()
         {
             // Arrange: Create a log file with 100 of each event type

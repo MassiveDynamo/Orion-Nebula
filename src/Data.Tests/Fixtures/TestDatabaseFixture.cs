@@ -60,6 +60,7 @@ namespace Data.Tests.Fixtures
             DbContext.SupercruiseExit.RemoveRange(DbContext.SupercruiseExit);
             DbContext.ProspectedAsteroid.RemoveRange(DbContext.ProspectedAsteroid);
             DbContext.MiningRefined.RemoveRange(DbContext.MiningRefined);
+            DbContext.JournalEvents.RemoveRange(DbContext.JournalEvents);
             DbContext.SaveChanges();
         }
 
@@ -75,6 +76,7 @@ namespace Data.Tests.Fixtures
             count += DbContext.SupercruiseExit.Count();
             count += DbContext.ProspectedAsteroid.Count();
             count += DbContext.MiningRefined.Count();
+            count += DbContext.JournalEvents.Count();
             return count;
         }
     }

@@ -35,6 +35,11 @@ namespace Data
         // Mining Refined event entries
         public DbSet<Data.Models.MiningRefined> MiningRefined { get; set; }
 
+        // Journal events without a dedicated typed model
+        public DbSet<Data.Models.JournalEvent> JournalEvents { get; set; }
+
+        public DbSet<Data.Models.ImportedJournalFile> ImportedJournalFiles { get; set; }
+
         public DbSet<Data.Models.StarSystem> StarSystem { get; set; }
 
         public OrionDbContext() : base()
@@ -262,6 +267,31 @@ namespace Data
                     .IsRequired()
                     .HasMaxLength(200)
                     .HasColumnType("nvarchar(200)");
+            });
+
+            modelBuilder.Entity<JournalEvent>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Timestamp).HasColumnType("datetime2");
+                entity.Property(e => e.Event)
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+                entity.Property(e => e.Payload).IsRequired().HasColumnType("nvarchar(max)");
+                entity.Property(e => e.PayloadHash)
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+                entity.HasIndex(e => e.PayloadHash).HasDatabaseName("IX_JournalEvents_PayloadHash");
+            });
+
+            modelBuilder.Entity<ImportedJournalFile>(entity =>
+            {
+                entity.HasKey(e => e.Path);
+                entity.Property(e => e.Path).HasMaxLength(450);
+                entity.Property(e => e.FileLength).HasColumnType("bigint");
+                entity.Property(e => e.LastWriteTimeUtc).HasColumnType("datetime2");
+                entity.Property(e => e.ImportedAtUtc).HasColumnType("datetime2");
             });
             OnModelCreatingPartial(modelBuilder);
         }

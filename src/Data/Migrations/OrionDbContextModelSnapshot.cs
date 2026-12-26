@@ -217,6 +217,59 @@ namespace Data.Migrations
                     b.ToTable("FSSSignalDiscovered");
                 });
 
+            modelBuilder.Entity("Data.Models.ImportedJournalFile", b =>
+                {
+                    b.Property<string>("Path")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<long>("FileLength")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("ImportedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("LastWriteTimeUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Path");
+
+                    b.ToTable("ImportedJournalFiles");
+                });
+
+            modelBuilder.Entity("Data.Models.JournalEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Event")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("Timestamp")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PayloadHash")
+                        .HasDatabaseName("IX_JournalEvents_PayloadHash");
+
+                    b.ToTable("JournalEvents");
+                });
+
             modelBuilder.Entity("Data.Models.MiningRefined", b =>
                 {
                     b.Property<long>("Id")

@@ -7,8 +7,8 @@ namespace Data.Journal
 {
     /// <summary>
     /// Minimal journal deserializer: reads the "event" property and deserializes
-    /// the JSON string into the mapped CLR type. Falls back to returning the raw
-    /// JSON string when no mapping is found.
+    /// the JSON string into the mapped CLR type. Unmapped event types retain their
+    /// original payload in a JournalEvent model.
     /// </summary>
     public static class JournalDeserializer
     {
@@ -30,7 +30,7 @@ namespace Data.Journal
 
         /// <summary>
         /// Deserialize a single journal JSON line into a CLR instance based on the "event" field.
-        /// Returns the typed instance when recognized, otherwise returns the original JSON string.
+        /// Returns a typed instance when recognized, or a JournalEvent for unmapped event types.
         /// </summary>
         public static object? DeserializeEvent(string json, JsonSerializerOptions? options = null)
         {
@@ -47,7 +47,7 @@ namespace Data.Journal
 
             if (!EventTypeMap.TryGetValue(eventName, out var targetType))
             {
-                return json; // unknown event
+                return JournalEvent.FromJson(json, eventName);
             }
 
             // Special-case mapping for FSDJump where journal contains StarPos array

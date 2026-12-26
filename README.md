@@ -7,7 +7,7 @@ it to keep track of the data collected in the game using the ED log files and th
 The nebula star systems are extracted from the Spansh.co.uk website with this query: https://www.spansh.co.uk/systems/search/F68FE71A-B5DD-11F1-AB6F-C5F268889FC4/1
 The query is not a perfect representation of the nebula, but it is a good approximation of the star systems in the Orion Nebula.
 
-The project is built using C# and .NET 10.0, and it uses Entity Framework Core/MS LocalDB for data access.
+The project is built using C# and .NET 10.0, and it uses Entity Framework Core/MS LocalDB for data access. Journal event types with dedicated models are stored in their own tables; other event types are retained in the `JournalEvents` table with their original JSON payload and a hash used to avoid reimporting duplicates. Successfully imported journal files are recorded by path, size, and last-write time so unchanged files can be skipped on later runs.
 
 ## How to build and run the project
 

@@ -21,6 +21,7 @@
 
   <ItemGroup>
 	<ProjectReference Include="..\Data\Data.csproj" />
+	<ProjectReference Include="..\EDLogs\EDLogs.csproj" />
   </ItemGroup>
 
 </Project>

@@ -16,6 +16,7 @@ namespace Data.Journal
         private const int DefaultWorkerCount = 4;
         private const int DefaultBatchSize = 500;
         private const int ChannelCapacity = 10000;
+        private static readonly JsonSerializerOptions DeserializationOptions = new() { PropertyNameCaseInsensitive = true };
 
         public static async Task ProcessFileAsync(
             string path,
@@ -107,18 +108,12 @@ namespace Data.Journal
             }
             catch (Exception ex)
             {
-                // If a handler is provided, call it to persist the failed batch and continue
-                if (handleFailedBatch != null)
+                if (handleFailedBatch == null)
                 {
-                    try
-                    {
-                        await handleFailedBatch(batch, ex, sourceFile).ConfigureAwait(false);
-                    }
-                    catch
-                    {
-                        // swallow exceptions from the failure handler to avoid stopping the import
-                    }
+                    throw;
                 }
+
+                await handleFailedBatch(batch, ex, sourceFile).ConfigureAwait(false);
             }
             finally
             {
@@ -160,7 +155,7 @@ namespace Data.Journal
                     // We need to handle StarPos array mapping — deserialize into DTO then map
                     try
                     {
-                        var dto = JsonSerializer.Deserialize<FSDJumpDto>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                        var dto = JsonSerializer.Deserialize<FSDJumpDto>(json, DeserializationOptions);
                         if (dto == null) return null;
 
                         var model = new FSDJump
@@ -187,7 +182,7 @@ namespace Data.Journal
                 case "FSSAllBodiesFound":
                     try
                     {
-                        var model = JsonSerializer.Deserialize<FSSAllBodiesFound>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                        var model = JsonSerializer.Deserialize<FSSAllBodiesFound>(json, DeserializationOptions);
                         return model;
                     }
                     catch
@@ -198,7 +193,7 @@ namespace Data.Journal
                 case "FSSSignalDiscovered":
                     try
                     {
-                        return JsonSerializer.Deserialize<FSSSignalDiscovered>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                        return JsonSerializer.Deserialize<FSSSignalDiscovered>(json, DeserializationOptions);
                     }
                     catch
                     {
@@ -208,7 +203,7 @@ namespace Data.Journal
                 case "SupercruiseExit":
                     try
                     {
-                        var model = JsonSerializer.Deserialize<SupercruiseExit>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                        var model = JsonSerializer.Deserialize<SupercruiseExit>(json, DeserializationOptions);
                         return model;
                     }
                     catch
@@ -219,7 +214,7 @@ namespace Data.Journal
                 case "ProspectedAsteroid":
                     try
                     {
-                        var model = JsonSerializer.Deserialize<ProspectedAsteroid>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                        var model = JsonSerializer.Deserialize<ProspectedAsteroid>(json, DeserializationOptions);
                         return model;
                     }
                     catch
@@ -230,7 +225,7 @@ namespace Data.Journal
                 case "MiningRefined":
                     try
                     {
-                        var model = JsonSerializer.Deserialize<MiningRefined>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                        var model = JsonSerializer.Deserialize<MiningRefined>(json, DeserializationOptions);
                         return model;
                     }
                     catch
@@ -239,7 +234,7 @@ namespace Data.Journal
                     }
 
                 default:
-                    return null;
+                    return JournalEvent.FromUtf8Json(bytes, eventName, json);
             }
         }
 

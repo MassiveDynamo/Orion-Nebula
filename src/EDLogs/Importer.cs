@@ -15,9 +15,9 @@ namespace EDLogs
         private readonly OrionDbContext _dbContext;
         private readonly JournalBulkStore _bulkStore;
 
-        public Importer(ILogger logger, AppSettings.Settings appSettings, OrionDbContext dbContext, JournalBulkStore bulkStore)
+        public Importer(ILogger logger, AppSettings.Settings appSettings, OrionDbContext dbContext, JournalBulkStore bulkStore, string? logPath = null)
         {
-            _logPath = Environment.GetEnvironmentVariable("USERPROFILE") + @"\Saved Games\Frontier Developments\Elite Dangerous";
+            _logPath = logPath ?? Environment.GetEnvironmentVariable("USERPROFILE") + @"\Saved Games\Frontier Developments\Elite Dangerous";
             _appSettings = appSettings ?? throw new ArgumentNullException(nameof(appSettings));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
@@ -182,14 +182,29 @@ namespace EDLogs
             var logFiles = Directory.GetFiles(_logPath, "*.log", SearchOption.AllDirectories)
                 .OrderBy(path => path, StringComparer.Ordinal)
                 .ToArray();
-            _logger.Information("Attempting to import {LogCount} journal log files.", logFiles.Length);
+            var importedFiles = await _dbContext.ImportedJournalFiles.ToListAsync();
+            var importsByPath = importedFiles.ToDictionary(file => file.Path, StringComparer.OrdinalIgnoreCase);
+            var pendingImportCount = 0;
+            var importedCount = 0;
+            var skippedCount = 0;
+            _logger.Information("Found {LogCount} journal log files; {PreviouslyImportedCount} have import records.", logFiles.Length, importedFiles.Count);
 
             foreach (var logFile in logFiles)
             {
                 try
                 {
-                    // Reprocess every file so events missed by earlier imports can be recovered.
-                    // JournalBulkStore filters records that have already been persisted.
+                    var fullPath = Path.GetFullPath(logFile);
+                    var fileInfo = new FileInfo(fullPath);
+                    var fileLength = fileInfo.Length;
+                    var lastWriteTimeUtc = fileInfo.LastWriteTimeUtc;
+                    if (importsByPath.TryGetValue(fullPath, out var importedFile)
+                        && importedFile.FileLength == fileLength
+                        && importedFile.LastWriteTimeUtc == lastWriteTimeUtc)
+                    {
+                        skippedCount++;
+                        continue;
+                    }
+
                     var cts = new CancellationTokenSource();
                     Func<List<object>, Task> storeBatchAsync = batch => _bulkStore.StoreBatchAsync(batch, cts.Token);
 
@@ -205,10 +220,29 @@ namespace EDLogs
                     }
                     catch { }
 
-                    var wc = workerCount > 0 ? workerCount : Environment.ProcessorCount;
+                    var wc = workerCount > 0 ? workerCount : 4;
                     var bs = batchSize > 0 ? batchSize : 1000;
-                    await JournalProcessor.ProcessFileAsync(logFile, storeBatchAsync, null, wc, bs);
-                    _logger.Information("Imported log file: {LogFile}", logFile);
+                    await JournalProcessor.ProcessFileAsync(fullPath, storeBatchAsync, null, wc, bs);
+
+                    if (importedFile == null)
+                    {
+                        importedFile = new ImportedJournalFile { Path = fullPath };
+                        _dbContext.ImportedJournalFiles.Add(importedFile);
+                        importsByPath.Add(fullPath, importedFile);
+                    }
+
+                    importedFile.FileLength = fileLength;
+                    importedFile.LastWriteTimeUtc = lastWriteTimeUtc;
+                    importedFile.ImportedAtUtc = DateTime.UtcNow;
+                    importedCount++;
+                    pendingImportCount++;
+                    if (pendingImportCount >= 100)
+                    {
+                        await _dbContext.SaveChangesAsync();
+                        pendingImportCount = 0;
+                    }
+
+                    _logger.Information("Imported log file: {LogFile}", fullPath);
                 }
                 catch (Exception ex)
                 {
@@ -216,8 +250,13 @@ namespace EDLogs
                 }
             }
 
+            if (pendingImportCount > 0)
+            {
+                await _dbContext.SaveChangesAsync();
+            }
+
             sw.Stop();
-            _logger.Information("Import process completed in {ElapsedTime} ms.", sw.ElapsedMilliseconds);   
+            _logger.Information("Journal import completed in {ElapsedTime} ms. Imported {ImportedCount} files; skipped {SkippedCount} unchanged files.", sw.ElapsedMilliseconds, importedCount, skippedCount);
         }
     }
 }

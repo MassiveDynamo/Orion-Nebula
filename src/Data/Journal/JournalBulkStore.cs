@@ -52,7 +52,7 @@ namespace Data.Journal
                     list = await FilterPreviouslyStoredAsync(type, list, context, cancellation).ConfigureAwait(false);
                     if (list.Count == 0)
                     {
-                        _logger.Information("Skipped duplicate journal events of type {Type}", type.Name);
+                        _logger.Debug("Skipped duplicate journal events of type {Type}", type.Name);
                         continue;
                     }
 
@@ -142,7 +142,7 @@ namespace Data.Journal
                             }
 
                             sw.Stop();
-                            _logger.Information("Bulk inserted {Count} items of {Type} in {Elapsed}ms (attempt {Attempt})", list.Count, type.Name, sw.ElapsedMilliseconds, attempts);
+                            _logger.Debug("Bulk inserted {Count} items of {Type} in {Elapsed}ms (attempt {Attempt})", list.Count, type.Name, sw.ElapsedMilliseconds, attempts);
                             break;
                         }
                         catch (Exception ex)
@@ -160,6 +160,7 @@ namespace Data.Journal
                                 catch (Exception inner)
                                 {
                                     _logger.Error(inner, "Final fallback AddRange failed for {Type}", type.Name);
+                                    throw new InvalidOperationException($"Failed to store journal events of type {type.Name} after all retries and fallback.", inner);
                                 }
                                 break;
                             }
@@ -182,6 +183,12 @@ namespace Data.Journal
             OrionDbContext context,
             CancellationToken cancellation)
         {
+            if (type == typeof(JournalEvent))
+            {
+                return await FilterPreviouslyStoredJournalEventsAsync(
+                    (List<JournalEvent>)candidates, context, cancellation).ConfigureAwait(false);
+            }
+
             if (type == typeof(FSDJump))
             {
                 return await FilterPreviouslyStoredAsync(
@@ -219,6 +226,31 @@ namespace Data.Journal
             }
 
             return candidates;
+        }
+
+        private static async Task<List<JournalEvent>> FilterPreviouslyStoredJournalEventsAsync(
+            List<JournalEvent> candidates,
+            OrionDbContext context,
+            CancellationToken cancellation)
+        {
+            var existingHashes = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var hashChunk in candidates.Select(item => item.PayloadHash)
+                .Distinct(StringComparer.Ordinal)
+                .Chunk(1000))
+            {
+                var hashes = hashChunk.ToArray();
+                var storedHashes = await context.JournalEvents
+                    .AsNoTracking()
+                    .Where(item => hashes.Contains(item.PayloadHash))
+                    .Select(item => item.PayloadHash)
+                    .ToListAsync(cancellation)
+                    .ConfigureAwait(false);
+                existingHashes.UnionWith(storedHashes);
+            }
+
+            return candidates
+                .Where(item => existingHashes.Add(item.PayloadHash))
+                .ToList();
         }
 
         private static async Task<List<T>> FilterPreviouslyStoredAsync<T>(
