@@ -12,8 +12,8 @@ namespace Data.Tests.Helpers
     {
         private readonly OrionDbContext _innerContext;
 
-        public NonDisposableContextWrapper(OrionDbContext innerContext) 
-            : base(innerContext.GetType().BaseType != null ? new Microsoft.EntityFrameworkCore.DbContextOptions<OrionDbContext>() : null)
+        public NonDisposableContextWrapper(OrionDbContext innerContext)
+            : base()
         {
             _innerContext = innerContext ?? throw new ArgumentNullException(nameof(innerContext));
         }

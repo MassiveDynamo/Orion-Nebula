@@ -12,10 +12,7 @@ namespace Data
 
         public OrionDbContext(DbContextOptions<OrionDbContext> options) : base(options) { }
 
-
         // public DbSet<EDLog> EDLog { get; set; }
-
-        public DbSet<EDSystemName> EDSystemName { get; set; }
 
         // FSDJump event entries
         public DbSet<Data.Models.FSDJump> FSDJump { get; set; }
@@ -82,15 +79,6 @@ namespace Data
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            // Fluent API configuration for EDSystemName
-            modelBuilder.Entity<EDSystemName>(entity =>
-            {
-                entity.Property(e => e.Name)
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
-            });
-
             // Fluent API configuration for StarSystem
             modelBuilder.Entity<StarSystem>(entity =>
             {

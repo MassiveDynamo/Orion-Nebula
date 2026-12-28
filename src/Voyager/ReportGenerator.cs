@@ -101,7 +101,7 @@ namespace Voyager
         public static string BuildNotableStellarPhenomenaRows(
             IQueryable<FSSSignalDiscovered> signals,
             IQueryable<FSDJump> jumps,
-            IQueryable<EDSystemName> orionSystems)
+            IQueryable<StarSystem> orionSystems)
         {
             var signalAddresses = signals
                 .Where(signal => signal.SignalName == "$Fixed_Event_Life_Cloud;"
@@ -130,7 +130,7 @@ namespace Voyager
         }
 
         /// <summary>
-        /// Creates a report based on the EDSystemName (Orion Nebula systems) and the FSDJump data in the OrionDbContext. The report is saved to the specified data folder.
+        /// Creates a report based on the StarSystem (Orion Nebula systems) and the FSDJump data in the OrionDbContext. The report is saved to the specified data folder.
         /// </summary>
         /// <param name="dbContext"></param>
         /// <param name="dataFolder"></param>
@@ -141,7 +141,7 @@ namespace Voyager
 
             // Select the FSDJump records that match the Orion Nebula systems using a join
             var query = dbContext.FSDJump
-                .Where(jump => dbContext.EDSystemName.Any(system => system.Name == jump.StarSystem))
+                .Where(jump => dbContext.StarSystem.Any(system => system.Name == jump.StarSystem))
                 .GroupBy(jump => jump.StarSystem)
                 .Select(group => new
                 {
@@ -156,22 +156,22 @@ namespace Voyager
             var results = query.ToList();
 
             var latestFssScans = dbContext.FSSAllBodiesFound
-                .Where(scan => dbContext.EDSystemName.Any(system => system.Name == scan.SystemName))
+                .Where(scan => dbContext.StarSystem.Any(system => system.Name == scan.SystemName))
                 .GroupBy(scan => scan.SystemName)
                 .Select(group => group.OrderByDescending(scan => scan.Timestamp).First())
                 .ToList();
 
             var asteroidClusterExits = dbContext.SupercruiseExit.Where(exit =>
-                dbContext.EDSystemName.Any(system => system.Name == exit.StarSystem));
+                dbContext.StarSystem.Any(system => system.Name == exit.StarSystem));
             var totalAsteroidClusterExits = CountAsteroidClusterExits(asteroidClusterExits);
             var notablePhenomenaSignals = dbContext.FSSSignalDiscovered.Where(signal =>
                 dbContext.FSDJump.Any(jump => jump.SystemAddress == signal.SystemAddress
-                    && dbContext.EDSystemName.Any(system => system.Name == jump.StarSystem)));
+                    && dbContext.StarSystem.Any(system => system.Name == jump.StarSystem)));
             var totalNotableStellarPhenomena = CountNotableStellarPhenomenaSystems(notablePhenomenaSignals);
             var notableStellarPhenomenaRows = BuildNotableStellarPhenomenaRows(
                 dbContext.FSSSignalDiscovered,
                 dbContext.FSDJump,
-                dbContext.EDSystemName);
+                dbContext.StarSystem);
 
             // compute overall stats
             var totalSystems = orionSystemCount;

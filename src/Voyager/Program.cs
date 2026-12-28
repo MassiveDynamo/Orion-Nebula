@@ -61,6 +61,7 @@ namespace Voyager
             logger.Information("DataFolder:{DataFolder}", appSettings.DataFolder);
             logger.Information("DbConnection:{dbConnection}", appSettings.DbConnection);
             logger.Information("ShowProgress:{ShowProgress}", appSettings.ShowProgress);
+            logger.Information("ReloadLogFiles:{ReloadLogFiles}", appSettings.ReloadLogFiles);
 
             try
             {
@@ -73,8 +74,25 @@ namespace Voyager
 
                 var bulkStore = serviceProvider.GetRequiredService<Data.Journal.JournalBulkStore>();
                 var importer = new EDLogs.Importer(logger, appSettings, dbContext, bulkStore);
-                
-                // importer.ImportOrionNebulaSystems();
+
+                if (appSettings.ReloadLogFiles)
+                {
+                    logger.Information("ReloadLogFiles is true");
+                    logger.Information("Deleting all imported log file data from the database");
+
+                    dbContext.FSDJump.RemoveRange(dbContext.FSDJump);
+                    dbContext.FSSAllBodiesFound.RemoveRange(dbContext.FSSAllBodiesFound);
+                    dbContext.FSSSignalDiscovered.RemoveRange(dbContext.FSSSignalDiscovered);
+                    dbContext.SupercruiseExit.RemoveRange(dbContext.SupercruiseExit);
+                    dbContext.ProspectedAsteroid.RemoveRange(dbContext.ProspectedAsteroid);
+                    dbContext.MiningRefined.RemoveRange(dbContext.MiningRefined);
+                    dbContext.JournalEvents.RemoveRange(dbContext.JournalEvents);
+                    dbContext.ImportedJournalFiles.RemoveRange(dbContext.ImportedJournalFiles);
+                    dbContext.StarSystem.RemoveRange(dbContext.StarSystem);
+                    dbContext.SaveChanges();
+                }
+
+                //importer.ImportOrionNebulaSystems();
                 importer.ImportSystems("D:\\data\\spansh\\nebula_star_systems_by_id.csv");
                 importer.ImportLogsAsync().GetAwaiter().GetResult();
 

@@ -14,6 +14,6 @@
         public string? BulkWorkerCount { get; set; }
         public string? BulkBatchSize { get; set; }
 
-        // other properties...
+        public bool ReloadLogFiles { get; set; }
     }
 }

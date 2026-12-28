@@ -36,7 +36,7 @@ namespace EDLogs
 
                 // 1) get existing names from DB (no tracking)
                 var existingNames = new HashSet<string>(
-                    _dbContext.EDSystemName
+                    _dbContext.StarSystem
                         .AsNoTracking()
                         .Select(e => e.Name)
                         .ToList(),
@@ -48,7 +48,7 @@ namespace EDLogs
                 // 2) also exclude entities already tracked in this DbContext (if DbContext is long-lived)
                 var trackedNames = new HashSet<string>(
                     _dbContext.ChangeTracker
-                        .Entries<EDSystemName>()
+                        .Entries<StarSystem>()
                         .Select(e => e.Entity.Name),
                     StringComparer.OrdinalIgnoreCase
                 );
@@ -63,7 +63,7 @@ namespace EDLogs
                 // 4) add only missing systems
                 if (newSystems.Length > 0)
                 {
-                    _dbContext.EDSystemName.AddRange(newSystems);
+                    _dbContext.StarSystem.AddRange(newSystems);
                     _dbContext.SaveChanges();
                 }
 
@@ -137,16 +137,16 @@ namespace EDLogs
             return systems;
         }
 
-        private EDSystemName[] GetOrionNebulaSystems(string nebulaDirectory)
+        private StarSystem[] GetOrionNebulaSystems(string nebulaDirectory)
         {
             _logger.Information("Import Orion Nebula systems from the .csv files in the Spansh directory");
             if(!Directory.Exists(nebulaDirectory))
             {
                 _logger.Error("Spansh directory does not exist: {NebulaDirectory}. Please check the directory path.", nebulaDirectory);
-                return Array.Empty<EDSystemName>();
+                return Array.Empty<StarSystem>();
             }
 
-            var systems = new List<EDSystemName>();
+            var systems = new List<StarSystem>();
             var csvFiles = Directory.GetFiles(nebulaDirectory, "*.csv", SearchOption.AllDirectories);
             foreach (var csvFile in csvFiles)
             {
@@ -159,7 +159,7 @@ namespace EDLogs
                     {
                         var systemName = columns[0].Trim();
                         systemName = systemName.Trim('"'); // Remove quotes if present  
-                        systems.Add(new EDSystemName
+                        systems.Add(new StarSystem
                         {
                             Name = systemName
                         });

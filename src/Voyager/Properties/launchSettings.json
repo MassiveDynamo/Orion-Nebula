@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "Voyager": {
+      "commandName": "Project",
+      "commandLineArgs": "--ReloadLogFiles=false"
+    }
+  }
+}
